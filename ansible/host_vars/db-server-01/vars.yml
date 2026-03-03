@@ -21,10 +21,13 @@ pg_rbac_groups:
 pg_rbac_users:
   - name: "deploy_user"
     password: "{{ vault_deploy_user_password }}"
+  - name: "nextcloud_user"
+    password: "{{ vault_nextcloud_password }}"
 
 pg_rbac_memberships:
   - { user: "deploy_user", group: "db_admin_grp" }
   - { user: "deploy_user", group: "app_rw_grp" }
+  - { user: "nextcloud_user", group: "app_rw_grp" }
 
 # Network
 homelab_subnet: "10.0.1.0/24"
@@ -33,3 +36,4 @@ homelab_subnet: "10.0.1.0/24"
 trusted_clients:
   - { ip: "10.0.1.11/32", comment: "ASUS-TUF-2021" }
   - { ip: "10.0.1.203/32", comment: "vb-manager-prd" }
+  - { ip: "10.0.1.204/32", comment: "fileserver-01" }
