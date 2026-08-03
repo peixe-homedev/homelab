@@ -1,6 +1,6 @@
 ---
-- name: Deploy VB Manager API on db-server-01
-  hosts: db-server-01
+- name: Deploy VB Manager API on db-server
+  hosts: db-server
   become: yes
 
   tasks:

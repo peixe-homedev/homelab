@@ -55,8 +55,8 @@ homelab_subnet: "10.0.1.0/24"
 # Clients allowed to pass firewalld
 trusted_clients:
   - { ip: "10.0.1.11/32", comment: "ASUS-TUF-2021" }
-  - { ip: "10.0.1.203/32", comment: "vb-manager-prd" }
-  - { ip: "10.0.1.204/32", comment: "fileserver-01" }
+  - { ip: "10.0.1.203/32", comment: "app-server" }
+  - { ip: "10.0.1.204/32", comment: "file-server" }
 
 # pgBackRest Configuration
 stanza_name: "demo"
@@ -74,7 +74,7 @@ api_db_name: "vb_manager_prd"
 api_db_user: "vb_manager_user"
 github_deploy_token: "{{ vault_github_deploy_token }}"
 api_trusted_clients:
-  - { ip: "10.0.1.203/32", comment: "vb-manager-prd (Streamlit)" }
+  - { ip: "10.0.1.203/32", comment: "app-server (Streamlit)" }
   - { ip: "10.0.1.11/32",  comment: "ASUS-TUF-2021 (dev)" }
 nextcloud_base_url: "http://10.0.1.204:8080/remote.php/dav/files/vb-manager/"
 nextcloud_user: "vb-manager"

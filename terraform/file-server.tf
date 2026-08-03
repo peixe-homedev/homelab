@@ -1,5 +1,5 @@
 resource "proxmox_virtual_environment_vm" "nextcloud_vm" {
-  name      = "fileserver-01"
+  name      = "file-server"
   node_name = "pve"
   vm_id     = 204 # Incremented from your previous 204
 

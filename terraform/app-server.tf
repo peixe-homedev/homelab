@@ -1,6 +1,6 @@
 # --- VIRTUAL MACHINE DEFINITION ---
-resource "proxmox_virtual_environment_vm" "vb-manager-prd" {
-  name      = "vb-manager-prd"
+resource "proxmox_virtual_environment_vm" "app-server" {
+  name      = "app-server"
   node_name = "pve" # The name of your physical laptop node in Proxmox
   vm_id     = 203   # Matching the ID to the last octet of your IP (10.0.1.203)
 

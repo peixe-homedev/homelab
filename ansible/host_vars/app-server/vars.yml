@@ -12,5 +12,5 @@ db_port: "5432"
 db_name: "vb_manager_prd"
 db_user: "vb_manager_user"
 
-# Streamlit VM reaching db-server-01 via LAN
+# Streamlit VM reaching db-server via LAN
 api_base_url: "http://10.0.1.201:8000"

@@ -1,6 +1,6 @@
 # --- VIRTUAL MACHINE DEFINITION ---
 resource "proxmox_virtual_environment_vm" "postgres_db" {
-  name      = "db-server-01"
+  name      = "db-server"
   node_name = "pve" # The name of the node in Proxmox
   vm_id     = 201   # Matching the ID to the last octet of your IP (10.0.1.201)
 
