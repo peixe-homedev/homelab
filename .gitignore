@@ -9,4 +9,5 @@ ansible/host_vars/*/vault
 .env.*
 *.pem
 *.key
+*.crt
 secrets/

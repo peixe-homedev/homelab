@@ -70,6 +70,8 @@ ansible-playbook ansible/db-server/set_up_host.yml -i ansible/inventory.ini --as
 
 See each playbook directory for available playbooks.
 
+**Keycloak only:** `ansible/keycloak-01/install_keycloak.yml` installs a private root CA certificate on the host. It isn't included here, so save your own as `ansible/files/lab-ca.crt` before running the playbook. Git ignores it.
+
 ---
 
 ## Repository structure
