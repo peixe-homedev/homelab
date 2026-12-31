@@ -41,13 +41,37 @@
         group: "{{ ansible_user }}"
         mode: '0750'
 
-    - name: Clone API repo
+    # --- Forgejo access ---
+    # New server: run with --tags deploy_key, then add the key shown to the
+    # repo in Forgejo (Settings > Deploy keys, read-only) before a full run
+    - name: Ensure root's SSH directory exists
+      ansible.builtin.file:
+        path: /root/.ssh
+        state: directory
+        mode: '0700'
+      tags: deploy_key
+
+    - name: Create the Forgejo deploy key
+      community.crypto.openssh_keypair:
+        path: "{{ api_deploy_key_path }}"
+        type: ed25519
+        comment: "{{ inventory_hostname }} vb-manager-api"
+        regenerate: never # Only created if missing
+      register: api_deploy_key
+      tags: deploy_key
+
+    - name: Show the public key to add in Forgejo
+      ansible.builtin.debug:
+        msg: "{{ api_deploy_key.public_key }}"
+      tags: deploy_key
+
+    - name: Get the API code at the chosen version
       ansible.builtin.git:
-        repo: "https://{{ github_deploy_token }}@github.com/peixe-homedev/vb-manager-api.git"
+        repo: "{{ api_repo_url }}"
         dest: "{{ api_deploy_path }}"
-        version: main
-        update: yes
-      no_log: true
+        version: "{{ api_version }}"
+        key_file: "{{ api_deploy_key_path }}"
+        accept_newhostkey: yes # Trusts Forgejo on first contact, refuses if its key changes
 
     # --- Config ---
     - name: Deploy .env file from template

@@ -3,7 +3,9 @@ disk_serial: "APPDATA01"
 data_disk_path: "/dev/disk/by-id/scsi-SQEMU_QEMU_HARDDISK_{{ disk_serial }}"
 
 # Git Repo and Deployment destination
-repo_url: "https://oauth2:{{ vault_github_token }}@github.com/peixe-homedev/vb-manager-app.git"
+app_version: "v1.8.1" # Git tag to deploy: change it here, then run app_deploy.yml
+repo_url: "ssh://git@10.0.1.205:2222/projects/vb-manager-app.git"
+app_deploy_key_path: "/home/ubuntu/.ssh/forgejo_vb_manager_app"
 dest_dir: "/home/ubuntu/Projects/vb-manager"
 
 # Database settings

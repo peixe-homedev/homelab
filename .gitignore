@@ -11,3 +11,7 @@ ansible/host_vars/*/vault
 *.key
 *.crt
 secrets/
+
+# Key files each user supplies (see the README)
+ansible/files/*.pub
+ansible/files/*.asc

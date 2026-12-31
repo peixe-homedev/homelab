@@ -1,0 +1,40 @@
+services:
+  forgejo:
+    image: codeberg.org/forgejo/forgejo:{{ forgejo_version }}
+    container_name: forgejo
+    restart: always
+    ports:
+      - "{{ forgejo_http_port }}:3000"
+      - "{{ forgejo_ssh_port }}:22"
+    environment:
+      # Owner of the files in the data folder
+      - USER_UID=1000
+      - USER_GID=1000
+
+      # Addresses shown in the web UI and in clone links
+      - FORGEJO__server__DOMAIN={{ forgejo_fqdn }}
+      - FORGEJO__server__ROOT_URL=https://{{ forgejo_fqdn }}/
+      - FORGEJO__server__SSH_DOMAIN={{ forgejo_ip }}
+      - FORGEJO__server__SSH_PORT={{ forgejo_ssh_port }}
+      - FORGEJO__server__OFFLINE_MODE=true
+
+      - FORGEJO__database__DB_TYPE=sqlite3
+
+      # Skip the web installer; the key encrypts stored credentials (e.g. mirror tokens)
+      - FORGEJO__security__INSTALL_LOCK=true
+      - FORGEJO__security__SECRET_KEY={{ vault_forgejo_secret_key }}
+
+      # Private instance: no sign-ups, nothing visible without logging in
+      - FORGEJO__service__DISABLE_REGISTRATION=true
+      - FORGEJO__service__REQUIRE_SIGNIN_VIEW=true
+
+      # HTTPS ends at the proxy: trust the client address it passes on
+      - FORGEJO__security__REVERSE_PROXY_LIMIT=1
+      - FORGEJO__security__REVERSE_PROXY_TRUSTED_PROXIES={{ npm_ip }}
+
+      # The first push to a new address creates the repo, always private
+      - FORGEJO__repository__ENABLE_PUSH_CREATE_USER=true
+      - FORGEJO__repository__ENABLE_PUSH_CREATE_ORG=true
+      - FORGEJO__repository__DEFAULT_PUSH_CREATE_PRIVATE=true
+    volumes:
+      - {{ forgejo_data_path }}/data:/data

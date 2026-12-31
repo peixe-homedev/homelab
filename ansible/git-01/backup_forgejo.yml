@@ -1,0 +1,113 @@
+---
+- name: Configure nightly Forgejo backups
+  hosts: git-01
+  become: yes
+
+  tasks:
+    - name: Install backup tools
+      apt:
+        name:
+          - cron
+          - gnupg
+          - smbclient
+        state: present
+        update_cache: yes
+        cache_valid_time: 3600
+
+    - name: Create local backup directory
+      file:
+        path: "{{ forgejo_data_path }}/backups"
+        state: directory
+        owner: root
+        group: root
+        mode: '0700'
+
+    - name: Copy the backup public key
+      copy:
+        src: ../files/projects_backup_public_key.asc
+        dest: "{{ forgejo_data_path }}/backup_public_key.asc"
+        owner: root
+        group: root
+        mode: '0644'
+
+    - name: Create SMB credentials file
+      template:
+        src: smbcredentials.j2
+        dest: "{{ forgejo_data_path }}/.smbcredentials"
+        owner: root
+        group: root
+        mode: '0600'
+      no_log: true
+
+    # --- Off-site copy: the workstation downloads the newest encrypted backup.
+    # This key can only download that one backup.
+    - name: Create the off-site reader user
+      user:
+        name: offsite_reader
+        shell: /bin/sh
+        password: '*' # No password login
+
+    - name: Create the off-site directory
+      file:
+        path: "{{ forgejo_data_path }}/offsite"
+        state: directory
+        owner: root
+        group: offsite_reader
+        mode: '0750'
+
+    - name: Create the off-site reader SSH directory
+      file:
+        path: /home/offsite_reader/.ssh
+        state: directory
+        owner: offsite_reader
+        group: offsite_reader
+        mode: '0700'
+
+    - name: Allow the off-site key to run one fixed command
+      copy:
+        content: |
+          restrict,command="tar -cf - -C {{ forgejo_data_path }}/offsite ." {{ lookup('file', '../files/git_01_offsite.pub') }}
+        dest: /home/offsite_reader/.ssh/authorized_keys
+        owner: offsite_reader
+        group: offsite_reader
+        mode: '0600'
+
+    - name: Deploy backup script
+      template:
+        src: backup_forgejo.sh.j2
+        dest: /usr/local/bin/backup_forgejo.sh
+        owner: root
+        group: root
+        mode: '0750'
+
+    - name: Schedule backup (daily at 03:00)
+      cron:
+        name: "Forgejo Backup"
+        user: root
+        job: "/usr/local/bin/backup_forgejo.sh"
+        hour: "03"
+        minute: "00"
+
+    # --- Status check from the workstation: this key can only read backup_status
+    - name: Create the status reader user
+      user:
+        name: status_reader
+        shell: /bin/sh
+        password: '*' # No password login
+
+    - name: Create the status reader SSH directory
+      file:
+        path: /home/status_reader/.ssh
+        state: directory
+        owner: status_reader
+        group: status_reader
+        mode: '0700'
+
+    - name: Allow the status key to run one fixed command
+      copy:
+        content: |
+          restrict,command="cat {{ forgejo_data_path }}/backup_status" {{ lookup('file', '../files/git_01_status.pub') }}
+        dest: /home/status_reader/.ssh/authorized_keys
+        owner: status_reader
+        group: status_reader
+        mode: '0600'

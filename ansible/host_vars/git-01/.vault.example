@@ -1,0 +1,7 @@
+# This file shows vault variable names only.
+# The real vault file must be Ansible-vault-encrypted.
+# Encrypt with: ansible-vault encrypt ansible/host_vars/git-01/vault
+#
+vault_forgejo_admin_password: "CHANGE_ME"
+vault_forgejo_secret_key: "CHANGE_ME"
+vault_smb_password: "CHANGE_ME"

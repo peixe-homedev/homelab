@@ -21,4 +21,4 @@
       community.docker.docker_compose_v2:
         project_src: /opt/nextcloud
         state: present
-        pull: always
+        pull: missing # Upgrades are a separate, deliberate step

@@ -3,11 +3,31 @@
   hosts: app-server
 
   tasks:
-    - name: Clone the repository
+    # --- Forgejo access ---
+    # New server: run with --tags deploy_key, then add the key shown to the
+    # repo in Forgejo (Settings > Deploy keys, read-only) before a full run
+    - name: Create the Forgejo deploy key
+      community.crypto.openssh_keypair:
+        path: "{{ app_deploy_key_path }}"
+        type: ed25519
+        comment: "{{ inventory_hostname }} vb-manager-app"
+        regenerate: never # Only created if missing
+      register: app_deploy_key
+      become: no
+      tags: deploy_key
+
+    - name: Show the public key to add in Forgejo
+      debug:
+        msg: "{{ app_deploy_key.public_key }}"
+      tags: deploy_key
+
+    - name: Get the app code at the chosen version
       git:
         repo: "{{ repo_url }}"
         dest: "{{ dest_dir }}"
-        version: main
+        version: "{{ app_version }}"
+        key_file: "{{ app_deploy_key_path }}"
+        accept_newhostkey: yes # Trusts Forgejo on first contact, refuses if its key changes
         force: yes
       become: no
 

@@ -54,7 +54,7 @@ homelab_subnet: "10.0.1.0/24"
 
 # Clients allowed to pass firewalld
 trusted_clients:
-  - { ip: "10.0.1.11/32", comment: "ASUS-TUF-2021" }
+  - { ip: "10.0.1.11/32", comment: "workstation" }
   - { ip: "10.0.1.203/32", comment: "app-server" }
   - { ip: "10.0.1.204/32", comment: "file-server" }
 
@@ -68,14 +68,15 @@ smb_username: HOMELAB-NAS
 # smb_domain: is optional, defaults to WORKGROUP
 
 # API Section
-api_repo_url: "git@github.com:yourusername/vb-manager-api.git"
+api_version: "v0.4.0" # Git tag to deploy: change it here, then run deploy_api.yml
+api_repo_url: "ssh://git@10.0.1.205:2222/projects/vb-manager-api.git"
+api_deploy_key_path: "/root/.ssh/forgejo_vb_manager_api"
 api_deploy_path: "/opt/vb-manager-api"
 api_db_name: "vb_manager_prd"
 api_db_user: "vb_manager_user"
-github_deploy_token: "{{ vault_github_deploy_token }}"
 api_trusted_clients:
   - { ip: "10.0.1.203/32", comment: "app-server (Streamlit)" }
-  - { ip: "10.0.1.11/32",  comment: "ASUS-TUF-2021 (dev)" }
+  - { ip: "10.0.1.11/32",  comment: "workstation (dev)" }
 nextcloud_base_url: "http://10.0.1.204:8080/remote.php/dav/files/vb-manager/"
 nextcloud_user: "vb-manager"
-nextcloud_password: "{{ vault_nextcloud_password }}"
+nextcloud_password: "{{ vault_vb_manager_webdav_password }}" # Nextcloud app login, separate from the Postgres password

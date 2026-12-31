@@ -1,0 +1,68 @@
+---
+- name: Deploy Forgejo
+  hosts: git-01
+  become: yes
+
+  tasks:
+    - name: Create Forgejo project directory
+      file:
+        path: "{{ forgejo_data_path }}"
+        state: directory
+        mode: '0755'
+
+    - name: Create Forgejo data directory
+      file:
+        path: "{{ forgejo_data_path }}/data"
+        state: directory
+        owner: "1000"
+        group: "1000"
+        mode: '0750'
+
+    - name: Deploy docker-compose file
+      template:
+        src: docker-compose.yml.j2
+        dest: "{{ forgejo_data_path }}/docker-compose.yml"
+        mode: '0600' # Contains the secret key
+      no_log: true
+
+    - name: Start Forgejo via Docker Compose
+      community.docker.docker_compose_v2:
+        project_src: "{{ forgejo_data_path }}"
+        state: present
+        pull: missing # Upgrades happen only when forgejo_version changes
+
+    - name: Wait until Forgejo answers
+      uri:
+        url: "http://127.0.0.1:{{ forgejo_http_port }}/api/healthz"
+      register: forgejo_health
+      until: forgejo_health.status == 200
+      retries: 30
+      delay: 2
+
+    - name: List existing Forgejo users
+      command: docker exec -u git forgejo forgejo admin user list
+      register: forgejo_users
+      changed_when: false
+
+    - name: Create the admin user
+      command:
+        argv:
+          - docker
+          - exec
+          - -u
+          - git
+          - forgejo
+          - forgejo
+          - admin
+          - user
+          - create
+          - --admin
+          - --username
+          - "{{ forgejo_admin_user }}"
+          - --password
+          - "{{ vault_forgejo_admin_password }}"
+          - --email
+          - "{{ forgejo_admin_email }}"
+          - --must-change-password=false
+      when: forgejo_admin_user not in (forgejo_users.stdout_lines | map('split') | map(attribute=1) | list)
+      no_log: true

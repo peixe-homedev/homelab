@@ -1,0 +1,19 @@
+---
+# --- Forgejo
+forgejo_ip: "10.0.1.205"
+forgejo_fqdn: "git.example.com" # HTTPS address, served by Nginx Proxy Manager
+npm_ip: "10.0.1.2"
+forgejo_data_path: "/opt/forgejo"
+forgejo_http_port: 3000
+forgejo_ssh_port: 2222 # Port 22 stays with the host's own SSH
+forgejo_version: "15.0.15" # LTS, supported until 2027-07-15
+forgejo_admin_user: "forgejo_admin"
+forgejo_admin_email: "admin@example.com" # Placeholder, can be changed in the profile
+
+# --- Backups (encrypted, uploaded to the WD NAS)
+smb_server_ip: 10.0.1.248
+smb_share_name: HOMELAB-NAS
+smb_username: HOMELAB-NAS
+forgejo_backup_remote_dir: "forgejo"
+forgejo_backup_keep_local: 7
+forgejo_backup_keep_days: 30

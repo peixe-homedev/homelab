@@ -1,0 +1,90 @@
+#!/bin/bash
+# Nightly Forgejo backup: full dump, encrypted with GPG, uploaded to the NAS.
+# Only the public key lives here, so this server can't open its own backups.
+# Uses smbclient because an unprivileged LXC can't mount SMB shares.
+# Restore, with the container stopped and an empty {{ forgejo_data_path }}/data:
+#   1. gpg -d forgejo_<stamp>.tar.gz.gpg | tar -xzf - -C <target>
+#   2. <target>/data/*  -> data/gitea/
+#      <target>/app.ini -> data/gitea/conf/app.ini
+#      <target>/repos   -> data/git/repositories
+#   3. Create data/git/.ssh (mode 0700), or Forgejo won't start
+#   4. chown -R 1000:1000 data, then start the container
+set -euo pipefail
+umask 077
+
+BACKUP_DIR="{{ forgejo_data_path }}/backups"
+PUBLIC_KEY="{{ forgejo_data_path }}/backup_public_key.asc"
+CREDENTIALS_FILE="{{ forgejo_data_path }}/.smbcredentials"
+SMB_SHARE="//{{ smb_server_ip }}/{{ smb_share_name }}"
+REMOTE_DIR="{{ forgejo_backup_remote_dir }}"
+OFFSITE_DIR="{{ forgejo_data_path }}/offsite" # Read remotely by copy_forgejo_offsite.sh
+KEEP_LOCAL={{ forgejo_backup_keep_local }}
+KEEP_DAYS={{ forgejo_backup_keep_days }}
+LOGFILE="/var/log/backup_forgejo.log"
+STATUS_FILE="{{ forgejo_data_path }}/backup_status" # Read remotely by check_forgejo_backup.sh
+NAME="forgejo_$(date +%Y%m%d_%H%M%S).tar.gz.gpg"
+
+log() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $1" >> "$LOGFILE"; }
+smb() { smbclient "$SMB_SHARE" -A "$CREDENTIALS_FILE" -c "$1" 2>> "$LOGFILE"; }
+
+# Result, time (epoch seconds) and file name, readable by the status_reader user
+write_status() {
+  echo "$1 $(date +%s) $NAME" > "$STATUS_FILE.tmp"
+  chmod 0644 "$STATUS_FILE.tmp"
+  mv "$STATUS_FILE.tmp" "$STATUS_FILE"
+}
+
+finish() {
+  local status=$?
+  rm -f "$BACKUP_DIR/$NAME.partial"
+  if (( status != 0 )); then
+    log "FAILED (exit $status)"
+    write_status FAILED
+    echo "Forgejo backup failed, see $LOGFILE" >&2
+  fi
+}
+trap finish EXIT
+
+log "Starting backup $NAME"
+
+# 1. Dump and encrypt in one go: nothing unencrypted is written outside the container
+docker exec -u git -w /tmp forgejo \
+  forgejo dump --quiet --config /data/gitea/conf/app.ini --tempdir /tmp --type tar.gz --file - 2>> "$LOGFILE" \
+  | gpg --batch --yes --quiet --compress-algo none --recipient-file "$PUBLIC_KEY" \
+        --encrypt -o "$BACKUP_DIR/$NAME.partial" 2>> "$LOGFILE"
+mv "$BACKUP_DIR/$NAME.partial" "$BACKUP_DIR/$NAME"
+
+# 2. Offer this backup to the workstation, which copies it to Google Drive.
+#    A hard link takes no extra space; the checksum lets the download be verified.
+rm -f "$OFFSITE_DIR"/forgejo_*
+ln "$BACKUP_DIR/$NAME" "$OFFSITE_DIR/$NAME"
+(cd "$OFFSITE_DIR" && sha256sum "$NAME" > "$NAME.sha256")
+chgrp offsite_reader "$OFFSITE_DIR/$NAME" "$OFFSITE_DIR/$NAME.sha256"
+chmod 0640 "$OFFSITE_DIR/$NAME" "$OFFSITE_DIR/$NAME.sha256"
+
+# 3. Keep only the newest local copies
+find "$BACKUP_DIR" -maxdepth 1 -name 'forgejo_*.tar.gz.gpg' | sort | head -n -"$KEEP_LOCAL" | xargs -r rm -f --
+
+# 4. Upload, then confirm the NAS copy has the same size
+smb "mkdir $REMOTE_DIR" > /dev/null || true # Fails harmlessly when it already exists
+smb "cd $REMOTE_DIR; lcd $BACKUP_DIR; put $NAME $NAME.partial; rename $NAME.partial $NAME" > /dev/null
+local_size=$(stat -c %s "$BACKUP_DIR/$NAME")
+remote_size=$(smb "cd $REMOTE_DIR; ls $NAME" | awk -v n="$NAME" '$1 == n { print $3 }')
+if [[ "$remote_size" != "$local_size" ]]; then
+  log "Upload check failed: local $local_size bytes, NAS '${remote_size:-missing}'"
+  exit 1
+fi
+
+# 5. Only after a confirmed upload: delete NAS copies older than KEEP_DAYS
+cutoff=$(date -d "-$KEEP_DAYS days" +%Y%m%d)
+listing=$(smb "cd $REMOTE_DIR; ls forgejo_*")
+while read -r old; do
+  stamp=${old#forgejo_}
+  if [[ "${stamp:0:8}" < "$cutoff" ]]; then
+    smb "cd $REMOTE_DIR; del $old" > /dev/null
+    log "Deleted old NAS copy $old"
+  fi
+done < <(awk '$1 ~ /^forgejo_[0-9]{8}_[0-9]{6}\.tar\.gz\.gpg(\.partial)?$/ { print $1 }' <<< "$listing")
+
+write_status OK
+log "OK $NAME ($local_size bytes)"
